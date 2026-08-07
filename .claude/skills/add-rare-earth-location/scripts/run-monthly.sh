@@ -39,9 +39,18 @@ git pull --ff-only origin main || echo "WARN: git pull failed; continuing on loc
 PROMPT="$(sed -n '/^---$/,$p' "$SKILL_DIR/references/routine-prompt.md" | tail -n +2)"
 [ -n "$PROMPT" ] || { echo "FATAL: empty prompt"; exit 1; }
 
+# Model must be pinned. An unattended run otherwise inherits the CLI's default
+# model, which can be one that requires usage credits (e.g. Fable 5) and fails
+# headless before doing any work — the Aug 2026 run died this way. Overridable
+# via ANTHROPIC_MODEL (e.g. from the plist) if the default ever changes.
+MODEL="${ANTHROPIC_MODEL:-claude-opus-4-8}"
+
 # Headless, unattended: no human to approve tool calls, so permissions are
-# bypassed for this fixed, version-controlled workflow only.
-claude --dangerously-skip-permissions -p "$PROMPT"
+# bypassed for this fixed, version-controlled workflow only. Auth comes from
+# CLAUDE_CODE_OAUTH_TOKEN (a long-lived `claude setup-token`, set in the plist)
+# so runs don't depend on an interactive keychain session that can expire — the
+# Aug 6 2026 run failed with "OAuth session expired and could not be refreshed".
+claude --dangerously-skip-permissions --model "$MODEL" -p "$PROMPT"
 rc=$?
 
 echo "===== $(date '+%Y-%m-%d %H:%M:%S') run end (claude exit $rc) ====="
